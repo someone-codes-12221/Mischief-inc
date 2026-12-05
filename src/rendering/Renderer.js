@@ -36,7 +36,8 @@ export default class Renderer {
       minZoom: Config.camera.minZoom,
       maxZoom: Config.camera.maxZoom,
       smoothing: Config.camera.movementSmoothing,
-      zoomSmoothing: Config.camera.zoomSmoothing
+      zoomSmoothing: Config.camera.zoomSmoothing,
+      shakeFrequency: Config.camera.shakeFrequency
     });
     this.depthSorter = new DepthSorter();
     this.visibleTileCount = 0;
