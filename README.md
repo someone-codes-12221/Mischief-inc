@@ -22,7 +22,7 @@ Then open [http://localhost:8000](http://localhost:8000).
 4. Select `main` and the `/ (root)` folder, then save.
 5. Open the published Pages URL after deployment completes.
 
-All project references are relative (for example, `./src/main.js`), so the site works from a repository subdirectory URL such as `https://OWNER.github.io/REPOSITORY/`.
+All project references are relative, so the site works from a repository subdirectory URL such as `https://OWNER.github.io/REPOSITORY/`.
 
 ## Project layout
 
@@ -40,6 +40,7 @@ src/
     GameLoop.js
   rendering/
     Camera.js
+    DepthSorter.js
     Isometric.js
     Renderer.js
   world/
@@ -52,25 +53,50 @@ assets/
   sprites/
   audio/
   fonts/
+tests/
+  rendering-tests.html
+  rendering-tests.js
 ```
 
-## Architecture notes
+## Rendering architecture
 
-- **Game** coordinates initialization, resize handling, and lifecycle.
-- **GameLoop** owns the single animation-frame loop and provides bounded delta-time updates.
-- **Renderer** maps a fixed logical canvas to the available display area, accounting for device pixel ratio.
-- **Camera** provides the viewport-to-world transform boundary for future camera work.
-- **Isometric** contains reusable grid/world projection helpers.
-- **World** supplies the initial test-scene data.
-- **UIManager** owns loading, status, and error presentation.
-- **AssetLoader** provides a small reusable asset-loading boundary.
+- **Isometric** owns the diamond projection and inverse projection. World positions are continuous tile-space coordinates; helpers support fractional positions and are independent of the camera and display resolution.
+- **Camera** owns world-space position, smooth target following, zoom limits, map bounds, and screen/world conversion. Its position and follow target are tile-space coordinates.
+- **DepthSorter** performs stable ordering by explicit render layer and then by the projected ground position. Sprite visual centers do not affect depth.
+- **Renderer** owns the Canvas 2D context, device-pixel-ratio backing store, viewport culling, floor tiles, sprites, primitive props, and optional debug overlays. Drawing dimensions are CSS-pixel logical units; DPR only scales the backing bitmap.
+- **World** contains the demonstration tile map, palette, and static decorative props.
+- **Game** updates the world and camera and preserves both when the viewport changes.
 
-Matter.js is intentionally not bundled in Phase 1. It will be introduced when the physics task begins; there is no physics simulation or gameplay in this foundation.
+The isometric projection is:
 
-## Controls and accessibility
+```
+screenX = (worldX - worldY) * tileWidth / 2
+screenY = (worldX + worldY) * tileHeight / 2
+```
 
-The game viewport prevents touch scrolling and browser gestures only while interacting with the gameplay surface. The page does not globally disable browser zoom or accessibility gestures. The canvas resizes for portrait and landscape layouts while keeping its logical coordinate system independent of physical pixels.
+The inverse projection is provided by `Isometric.screenToWorld()`. The older `toScreen()` and `toWorld()` names remain as compatibility aliases.
+
+### Debug and camera controls
+
+Debug mode is **off by default**.
+
+- Press **D** on a keyboard to toggle debug overlays.
+- Open the game with `?debug=1` to start in debug mode (also works on a touch-only device).
+- Debug mode shows tile coordinates, camera position, the world coordinate at screen center, screen center, visible tile count, zoom, and a camera-center crosshair.
+- Press **+` or `=`** to zoom in; press **-`** to zoom out. Zoom is clamped by the camera configuration.
+
+Camera movement and following are exposed through `game.renderer.camera`. For example, future gameplay code can call `camera.follow(player)`; player positions must use the same tile-space world coordinates as the map.
+
+## Rendering checks
+
+Open `tests/rendering-tests.html` through the local server or the deployed GitHub Pages URL. The page runs round-trip checks for fractional isometric coordinates, camera conversions at phone/tablet viewports, and stable depth sorting.
+
+For a manual responsive check, open the game on an Android browser, rotate between portrait and landscape, and resize the browser. The floor should keep its proportions, the canvas should remain sharp, and the camera/world state should remain unchanged. Try `?debug=1` to inspect culling and coordinate values.
+
+## Dependencies
+
+No rendering engine or build system is used. Matter.js is not included yet; it will be introduced when physics integration begins.
 
 ## Phase 1 scope
 
-This foundation renders a warm test scene, title, isometric floor grid, and status indicator. It does not include player movement, NPCs, missions, physics interactions, or gameplay systems.
+The current scene is an isometric rendering test floor with a small set of Canvas-drawn props. It does not include player movement, NPCs, physics interactions, missions, inventory, progression, or the kitchen environment.
