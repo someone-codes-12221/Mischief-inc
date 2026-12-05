@@ -76,6 +76,7 @@ export default class Camera {
 
   setPosition(x, y, { immediate = true } = {}) {
     this.zoomAnchorActive = false;
+    this.followTarget = null;
     if (Number.isFinite(x)) this.targetX = x;
     if (Number.isFinite(y)) this.targetY = y;
     this.clampTarget();
