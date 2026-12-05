@@ -45,6 +45,8 @@ export default class Renderer {
     this.viewCornerB = { x: 0, y: 0 };
     this.viewCornerC = { x: 0, y: 0 };
     this.viewCornerD = { x: 0, y: 0 };
+    this.visibleTileBounds = { startX: 0, endX: -1, startY: 0, endY: -1 };
+    this.projectedViewBounds = { left: 0, right: 0, top: 0, bottom: 0 };
     this.handleKeyDown = this.handleKeyDown.bind(this);
 
     window.addEventListener("keydown", this.handleKeyDown);
@@ -102,6 +104,21 @@ export default class Renderer {
     this.drawHud();
   }
 
+  /**
+   * Runs a callback in the current camera's projected world-space transform.
+   * Useful for future world renderers that need to draw custom geometry.
+   */
+  drawWorld(drawCallback) {
+    if (typeof drawCallback !== "function") {
+      throw new TypeError("drawWorld requires a drawing callback.");
+    }
+    const ctx = this.context;
+    ctx.save();
+    this.camera.apply(ctx, this.viewport, this.tileWidth, this.tileHeight);
+    drawCallback(ctx, this);
+    ctx.restore();
+  }
+
   beginFrame() {
     const ctx = this.context;
     ctx.setTransform(this.pixelRatio, 0, 0, this.pixelRatio, 0, 0);
@@ -121,18 +138,31 @@ export default class Renderer {
     const minY = Math.min(this.viewCornerA.y, this.viewCornerB.y, this.viewCornerC.y, this.viewCornerD.y);
     const maxY = Math.max(this.viewCornerA.y, this.viewCornerB.y, this.viewCornerC.y, this.viewCornerD.y);
 
-    return {
-      startX: Math.max(0, Math.floor(minX) - 1),
-      endX: Math.min(columns - 1, Math.ceil(maxX) + 1),
-      startY: Math.max(0, Math.floor(minY) - 1),
-      endY: Math.min(rows - 1, Math.ceil(maxY) + 1)
-    };
+    const bounds = this.visibleTileBounds;
+    bounds.startX = Math.max(0, Math.floor(minX) - 1);
+    bounds.endX = Math.min(columns - 1, Math.ceil(maxX) + 1);
+    bounds.startY = Math.max(0, Math.floor(minY) - 1);
+    bounds.endY = Math.min(rows - 1, Math.ceil(maxY) + 1);
+    return bounds;
+  }
+
+  updateProjectedViewBounds() {
+    const center = this.camera.getProjectedCenter(
+      this.tileWidth, this.tileHeight, this.cameraCenterScratch
+    );
+    const halfWidth = this.viewport.width / (2 * this.camera.zoom);
+    const halfHeight = this.viewport.height / (2 * this.camera.zoom);
+    this.projectedViewBounds.left = center.x - halfWidth - 1;
+    this.projectedViewBounds.right = center.x + halfWidth + 1;
+    this.projectedViewBounds.top = center.y - halfHeight - 1;
+    this.projectedViewBounds.bottom = center.y + halfHeight + 1;
   }
 
   drawFloor(world) {
     const ctx = this.context;
     const { columns, rows } = world.grid;
     const bounds = this.calculateVisibleTileBounds(columns, rows);
+    this.updateProjectedViewBounds();
     const center = this.tilePointScratch;
     const palette = world.floorPalette;
     let previousType = -1;
@@ -183,20 +213,15 @@ export default class Renderer {
   }
 
   isTileVisible(projectedCenterX, projectedCenterY) {
-    const center = this.camera.getProjectedCenter(
-      this.tileWidth, this.tileHeight, this.cameraCenterScratch
-    );
-    const halfViewWidth = this.viewport.width / (2 * this.camera.zoom);
-    const halfViewHeight = this.viewport.height / (2 * this.camera.zoom);
-    const left = center.x - halfViewWidth - 1;
-    const right = center.x + halfViewWidth + 1;
-    const top = center.y - halfViewHeight - 1;
-    const bottom = center.y + halfViewHeight + 1;
+    const bounds = this.projectedViewBounds;
     const tileLeft = projectedCenterX - this.tileWidth / 2;
     const tileRight = projectedCenterX + this.tileWidth / 2;
     const tileTop = projectedCenterY - this.tileHeight / 2;
     const tileBottom = projectedCenterY + this.tileHeight / 2;
-    return !(tileRight < left || tileLeft > right || tileBottom < top || tileTop > bottom);
+    return !(
+      tileRight < bounds.left || tileLeft > bounds.right
+      || tileBottom < bounds.top || tileTop > bounds.bottom
+    );
   }
 
   drawEntities(entities) {
