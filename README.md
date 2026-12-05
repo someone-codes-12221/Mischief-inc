@@ -38,11 +38,14 @@ src/
     Config.js
     Game.js
     GameLoop.js
+  input/
+    CameraInput.js
   rendering/
     Camera.js
     DepthSorter.js
     Isometric.js
     Renderer.js
+    ViewportManager.js
   world/
     World.js
   ui/
@@ -58,40 +61,88 @@ tests/
   rendering-tests.js
 ```
 
-## Rendering architecture
+## Rendering and viewport architecture
 
-- **Isometric** owns the diamond projection and inverse projection. World positions are continuous tile-space coordinates; helpers support fractional positions and are independent of camera position and display resolution.
-- **Camera** owns tile-space position, smooth target following, zoom limits, map bounds, and screen/world conversion. Camera movement never changes entity coordinates.
-- **DepthSorter** performs stable ordering by explicit render layer and then projected ground position. Sprite visual centers do not affect depth.
-- **Renderer** owns the Canvas 2D context, DPR-aware backing store, viewport culling, floor tiles, sprites, primitive props, and optional debug overlays. Drawing dimensions use CSS-pixel logical units; DPR scales only the backing bitmap.
+- **Isometric** owns continuous tile-space to projected screen-space conversion. Its conversion helpers are independent of device resolution and camera state.
+- **Camera** is the only camera instance. Position/follow targets use tile-space coordinates; movement and zoom interpolate independently. It supports map bounds, view-aware minimum zoom, focal-point zoom, follow targets, and screen-space shake.
+- **ViewportManager** is the single owner of CSS-pixel viewport measurements, DPR-capped canvas backing dimensions, and resize notifications. It listens to `ResizeObserver`, window/orientation changes, and `visualViewport` events. Resizing updates the viewport without recreating the world or camera.
+- **Renderer** draws with CSS-pixel logical dimensions, applies the camera transform once per world pass, culls floor tiles, and exposes the viewport object to input. DPR is applied only to the canvas backing store.
+- **CameraInput** owns touch/pointer gestures. One-finger camera dragging is opt-in, while two-finger pinch zoom is available by default. Pointer counts and interaction state are available to the debug overlay.
+- **DepthSorter** performs stable entity ordering by render layer and projected ground depth.
 - **World** contains the demonstration tile map, palette, and static decorative props.
-- **Game** updates the world and camera while preserving world/camera state through viewport resizing.
+- **Game** connects the renderer, single camera, camera input, and game loop.
 
-The isometric projection is:
+World coordinates are fractional tile-space values. The diamond projection is:
 
 ```
 screenX = (worldX - worldY) * tileWidth / 2
 screenY = (worldX + worldY) * tileHeight / 2
 ```
 
-The inverse projection is provided by `Isometric.screenToWorld()`. The legacy `toScreen()` and `toWorld()` names remain as compatibility aliases.
+The camera zoom is uniform, so the diamond geometry is never stretched to match a phone's aspect ratio. Portrait screens show a taller slice of the map; landscape screens show a wider slice.
 
-### Debug and camera controls
+## Mobile camera controls
+
+### Pinch zoom
+
+Use two fingers anywhere on the game canvas. The world point beneath the pinch midpoint is held in place while zoom eases toward the new scale. When a finger is added or removed, the gesture baseline is recalculated to avoid a sudden jump.
+
+### One-finger camera navigation
+
+Tap **MOVE CAMERA** in the top-right corner to enter camera-navigation mode. While enabled, one-finger dragging pans the camera. Tap **CAMERA: ON** to leave that mode.
+
+Camera dragging is deliberately opt-in so it will not take over future one-finger player movement controls. Pinch zoom remains available in either mode.
+
+The button respects device safe areas. Touch-action restrictions are limited to the game canvas, so browser and accessibility gestures elsewhere on the page are not globally disabled.
+
+### Camera API
+
+Future gameplay code can use the existing camera at `game.renderer.camera`:
+
+```js
+const camera = game.renderer.camera;
+
+// Smoothly move the view to a world-space position.
+camera.moveTo(18, 12, { immediate: false });
+
+// Follow a player or other entity with tile-space x/y.
+camera.follow(player, { offsetX: 0, offsetY: -1 });
+
+// Smoothly zoom around a screen coordinate.
+camera.zoomAt(touchX, touchY, 1.25);
+
+// Keep a world position centered while zooming toward it.
+camera.zoomTowardsWorld(player.x, player.y, 1.3);
+
+// Trigger future camera feedback.
+camera.shake(5, 0.25);
+```
+
+The camera clamps zoom to configured bounds and raises its effective minimum when required to keep a bounded world usefully framed. Camera shake is applied in screen pixels and is included in screen/world conversions.
+
+## Debug controls
 
 Debug mode is **off by default**.
 
-- Press **D** on a keyboard to toggle debug overlays.
-- Open the game with `?debug=1` to start in debug mode (also works on touch-only devices).
-- Debug mode shows tile coordinates, camera position, world coordinates at screen center, screen coordinates, visible tile count, zoom, and a camera-center crosshair.
-- Press **+** or **=** to zoom in; press **-** to zoom out. Zoom is clamped by camera configuration.
+- Press **D** on a keyboard to toggle the debug overlay.
+- Open the game with `?debug=1` to start with debug enabled; this also works on touch-only devices.
+- The overlay shows camera world position, current and target zoom, viewport CSS dimensions, DPR, visible world bounds, visible tile count, active pointer count, and current interaction mode.
+- Press **+** or **=** to zoom in and **-** to zoom out.
 
-Camera movement and following are exposed through `game.renderer.camera`. Future gameplay code can call `camera.follow(player)`; player positions must use the same tile-space world coordinates as the map.
+## Rendering and camera checks
 
-## Rendering checks
+Open `tests/rendering-tests.html` through the local server or the deployed GitHub Pages URL. The browser-side suite checks fractional projection round trips, tile alignment, camera movement and bounds, smooth focal-point zoom, shake-aware coordinate conversion, pointer gesture state transitions, viewport culling, and resize state preservation.
 
-Open `tests/rendering-tests.html` through the local server or the deployed GitHub Pages URL. The page runs round-trip checks for fractional isometric coordinates, camera conversions at portrait/landscape/tablet viewport sizes, smooth camera following, and stable depth sorting.
+For a manual responsive check:
 
-For a manual responsive check, open the game on an Android browser, rotate between portrait and landscape, and resize the browser. The floor should keep its proportions, the canvas should remain sharp, and camera/world state should remain unchanged. Use `?debug=1` to inspect culling and coordinate values.
+1. Open the game on an Android browser at a narrow phone width (around 360 CSS pixels).
+2. Use two fingers to pinch in and out. The scene point beneath the pinch midpoint should remain nearly stationary.
+3. Tap **MOVE CAMERA** and drag with one finger. Tap **CAMERA: ON** to disable one-finger navigation again.
+4. Add a second finger while dragging, then lift one finger. The controller should switch between pinch and drag without a large camera jump.
+5. Rotate between portrait and landscape, and allow the browser toolbar to expand/collapse. The canvas should resize while the world and camera positions remain intact.
+6. Open `?debug=1` to inspect viewport dimensions, DPR, camera position, visible bounds, pointer count, and gesture mode.
+
+The automated page provides reproducible browser-side checks; physical Android testing still needs to be performed on a real device.
 
 ## Dependencies
 
@@ -99,4 +150,4 @@ No rendering engine or build system is used. Matter.js is not included yet; it w
 
 ## Phase 1 scope
 
-The current scene is an isometric rendering test floor with Canvas-drawn decorative props. It does not include player movement, NPCs, physics interactions, missions, inventory, progression, or the kitchen environment.
+The current scene is an isometric rendering test floor with Canvas-drawn decorative props and mobile camera navigation. It does not include player movement, NPCs, physics interactions, missions, inventory, progression, or the kitchen environment.
