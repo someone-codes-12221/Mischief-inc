@@ -13,6 +13,7 @@ export default class Camera {
     maxZoom = 1.8,
     smoothing = 14,
     zoomSmoothing = 16,
+    shakeFrequency = 24,
     bounds = null
   } = {}) {
     this.x = x;
@@ -46,7 +47,7 @@ export default class Camera {
     this.shakeDuration = 0;
     this.shakeElapsed = 0;
     this.shakeMagnitude = 0;
-    this.shakeFrequency = 24;
+    this.shakeFrequency = Math.max(1, shakeFrequency);
     this.shakeOffsetX = 0;
     this.shakeOffsetY = 0;
 
@@ -322,7 +323,7 @@ export default class Camera {
     this.y = this.targetY;
   }
 
-  shake(magnitude = 5, duration = 0.25, frequency = 24) {
+  shake(magnitude = 5, duration = 0.25, frequency = this.shakeFrequency) {
     this.shakeMagnitude = Math.max(0, magnitude);
     this.shakeDuration = Math.max(0, duration);
     this.shakeElapsed = 0;
