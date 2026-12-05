@@ -46,6 +46,16 @@ report("tile helpers preserve fractional tile positions", () => {
   assertNear(tile.y, 7.75);
 });
 
+report("adjacent tile corners share exact projected edges", () => {
+  const origin = Isometric.tileToScreen(4, 7, 64, 32);
+  const east = Isometric.tileToScreen(5, 7, 64, 32);
+  const south = Isometric.tileToScreen(4, 8, 64, 32);
+  assertNear(east.x - origin.x, 32);
+  assertNear(east.y - origin.y, 16);
+  assertNear(south.x - origin.x, -32);
+  assertNear(south.y - origin.y, 16);
+});
+
 report("camera screen ↔ world conversion on portrait and landscape viewports", () => {
   const camera = new Camera({ x: 14.25, y: 16.75, zoom: 1.15 });
   const viewports = [
