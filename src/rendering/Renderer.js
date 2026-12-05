@@ -170,8 +170,21 @@ export default class Renderer {
     ctx.lineWidth = 0.8;
 
     // Inverse-project the viewport and visit only tiles near the visible area.
+    const view = this.projectedViewBounds;
     for (let y = bounds.startY; y <= bounds.endY; y += 1) {
-      for (let x = bounds.startX; x <= bounds.endX; x += 1) {
+      // Intersect horizontal and vertical projected limits for this row.
+      // This narrows the candidate span on both tall portrait and wide screens.
+      const rowStartX = Math.max(
+        bounds.startX,
+        Math.ceil(y + (2 * view.left / this.tileWidth) - 1),
+        Math.ceil((2 * view.top / this.tileHeight) - y - 2)
+      );
+      const rowEndX = Math.min(
+        bounds.endX,
+        Math.floor(y + (2 * view.right / this.tileWidth) + 1),
+        Math.floor((2 * view.bottom / this.tileHeight) - y)
+      );
+      for (let x = rowStartX; x <= rowEndX; x += 1) {
         const type = world.getTileType(x, y);
         if (type < 0) continue;
 
@@ -228,8 +241,11 @@ export default class Renderer {
     const ordered = this.depthSorter.sort(entities);
     for (let index = 0; index < ordered.length; index += 1) {
       const entity = ordered[index];
+      const worldX = entity.groundX ?? entity.groundPosition?.x ?? entity.x;
+      const worldY = entity.groundY ?? entity.groundPosition?.y ?? entity.y;
+      if (!Number.isFinite(worldX) || !Number.isFinite(worldY)) continue;
       const screenPoint = this.camera.worldToScreen(
-        entity.x, entity.y, this.viewport, this.tileWidth, this.tileHeight,
+        worldX, worldY, this.viewport, this.tileWidth, this.tileHeight,
         this.screenPointScratch
       );
       const padding = entity.cullPadding ?? Config.rendering.cullPadding;
@@ -239,7 +255,7 @@ export default class Renderer {
       ) continue;
 
       const projected = Isometric.worldToScreen(
-        entity.x, entity.y, this.tileWidth, this.tileHeight, this.tilePointScratch
+        worldX, worldY, this.tileWidth, this.tileHeight, this.tilePointScratch
       );
       if (entity.image) this.drawSprite(entity, projected.x, projected.y);
       else this.drawPrimitive(entity, projected.x, projected.y);
