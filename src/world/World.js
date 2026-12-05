@@ -3,14 +3,15 @@
  * 0 = warm limestone, 1 = pale inset tile, 2 = terracotta accent.
  */
 export default class World {
-  constructor() {
-    const columns = 30;
-    const rows = 30;
+  constructor({ columns = 30, rows = 30, tileWidth = 64, tileHeight = 32 } = {}) {
+    if (!Number.isInteger(columns) || columns < 1 || !Number.isInteger(rows) || rows < 1) {
+      throw new RangeError("World dimensions must be positive integers.");
+    }
     this.grid = Object.freeze({
       columns,
       rows,
-      tileWidth: 64,
-      tileHeight: 32
+      tileWidth,
+      tileHeight
     });
 
     this.floorPalette = Object.freeze([
