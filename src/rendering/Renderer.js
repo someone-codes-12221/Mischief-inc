@@ -34,12 +34,17 @@ export default class Renderer {
     this.depthSorter = new DepthSorter();
     this.visibleTileCount = 0;
     this.world = null;
-    this.pointScratch = { x: 0, y: 0 };
+
+    // Separate scratch values prevent a camera conversion from overwriting a
+    // tile center that is still being used to draw the current diamond.
+    this.tilePointScratch = { x: 0, y: 0 };
+    this.screenPointScratch = { x: 0, y: 0 };
+    this.worldPointScratch = { x: 0, y: 0 };
+    this.cameraCenterScratch = { x: 0, y: 0 };
     this.viewCornerA = { x: 0, y: 0 };
     this.viewCornerB = { x: 0, y: 0 };
     this.viewCornerC = { x: 0, y: 0 };
     this.viewCornerD = { x: 0, y: 0 };
-    this.viewBounds = { left: 0, right: 0, top: 0, bottom: 0 };
     this.handleKeyDown = this.handleKeyDown.bind(this);
 
     window.addEventListener("keydown", this.handleKeyDown);
@@ -49,6 +54,8 @@ export default class Renderer {
   setWorld(world) {
     if (!world || !world.grid) throw new TypeError("Renderer.setWorld requires a world with a grid.");
     this.world = world;
+    this.tileWidth = world.grid.tileWidth || Config.rendering.tileWidth;
+    this.tileHeight = world.grid.tileHeight || Config.rendering.tileHeight;
     this.camera.setBounds({
       minX: 0,
       minY: 0,
@@ -126,12 +133,13 @@ export default class Renderer {
     const ctx = this.context;
     const { columns, rows } = world.grid;
     const bounds = this.calculateVisibleTileBounds(columns, rows);
-    const center = this.pointScratch;
+    const center = this.tilePointScratch;
     const palette = world.floorPalette;
     let previousType = -1;
     this.visibleTileCount = 0;
+    ctx.lineWidth = 0.8;
 
-    // Culling by the inverse-projected viewport bounds avoids walking the map.
+    // Inverse-project the viewport and visit only tiles near the visible area.
     for (let y = bounds.startY; y <= bounds.endY; y += 1) {
       for (let x = bounds.startX; x <= bounds.endX; x += 1) {
         const type = world.getTileType(x, y);
@@ -159,7 +167,6 @@ export default class Renderer {
         ctx.lineTo(center.x - halfWidth, center.y);
         ctx.closePath();
         ctx.fill();
-        ctx.lineWidth = 0.8;
         ctx.stroke();
 
         if (this.debug) {
@@ -176,14 +183,15 @@ export default class Renderer {
   }
 
   isTileVisible(projectedCenterX, projectedCenterY) {
-    const center = this.camera.getProjectedCenter(this.tileWidth, this.tileHeight, this.pointScratch);
+    const center = this.camera.getProjectedCenter(
+      this.tileWidth, this.tileHeight, this.cameraCenterScratch
+    );
     const halfViewWidth = this.viewport.width / (2 * this.camera.zoom);
     const halfViewHeight = this.viewport.height / (2 * this.camera.zoom);
-    const padding = 1;
-    const left = center.x - halfViewWidth - padding;
-    const right = center.x + halfViewWidth + padding;
-    const top = center.y - halfViewHeight - padding;
-    const bottom = center.y + halfViewHeight + padding;
+    const left = center.x - halfViewWidth - 1;
+    const right = center.x + halfViewWidth + 1;
+    const top = center.y - halfViewHeight - 1;
+    const bottom = center.y + halfViewHeight + 1;
     const tileLeft = projectedCenterX - this.tileWidth / 2;
     const tileRight = projectedCenterX + this.tileWidth / 2;
     const tileTop = projectedCenterY - this.tileHeight / 2;
@@ -192,21 +200,21 @@ export default class Renderer {
   }
 
   drawEntities(entities) {
-    const ctx = this.context;
     const ordered = this.depthSorter.sort(entities);
     for (let index = 0; index < ordered.length; index += 1) {
       const entity = ordered[index];
-      const point = this.camera.worldToScreen(
-        entity.x, entity.y, this.viewport, this.tileWidth, this.tileHeight, this.pointScratch
+      const screenPoint = this.camera.worldToScreen(
+        entity.x, entity.y, this.viewport, this.tileWidth, this.tileHeight,
+        this.screenPointScratch
       );
       const padding = entity.cullPadding ?? Config.rendering.cullPadding;
       if (
-        point.x < -padding || point.x > this.viewport.width + padding
-        || point.y < -padding || point.y > this.viewport.height + padding
+        screenPoint.x < -padding || screenPoint.x > this.viewport.width + padding
+        || screenPoint.y < -padding || screenPoint.y > this.viewport.height + padding
       ) continue;
 
       const projected = Isometric.worldToScreen(
-        entity.x, entity.y, this.tileWidth, this.tileHeight, this.pointScratch
+        entity.x, entity.y, this.tileWidth, this.tileHeight, this.tilePointScratch
       );
       if (entity.image) this.drawSprite(entity, projected.x, projected.y);
       else this.drawPrimitive(entity, projected.x, projected.y);
@@ -233,22 +241,15 @@ export default class Renderer {
     const ctx = this.context;
     ctx.save();
     ctx.translate(groundX, groundY);
-
-    // A single soft shadow anchors each primitive to its ground position.
     ctx.fillStyle = "rgba(91, 63, 41, 0.16)";
     ctx.beginPath();
     ctx.ellipse(0, -1, 19, 7, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    if (entity.type === "crate") {
-      this.drawCrate(ctx);
-    } else if (entity.type === "plant") {
-      this.drawPlant(ctx);
-    } else if (entity.type === "barrel") {
-      this.drawBarrel(ctx);
-    } else if (entity.type === "bench") {
-      this.drawBench(ctx);
-    }
+    if (entity.type === "crate") this.drawCrate(ctx);
+    else if (entity.type === "plant") this.drawPlant(ctx);
+    else if (entity.type === "barrel") this.drawBarrel(ctx);
+    else if (entity.type === "bench") this.drawBench(ctx);
     ctx.restore();
   }
 
@@ -261,7 +262,6 @@ export default class Renderer {
     ctx.lineTo(-16, -7);
     ctx.closePath();
     ctx.fill();
-
     ctx.fillStyle = "#8f5839";
     ctx.beginPath();
     ctx.moveTo(0, -17);
@@ -270,7 +270,6 @@ export default class Renderer {
     ctx.lineTo(0, 1);
     ctx.closePath();
     ctx.fill();
-
     ctx.fillStyle = "#d49a65";
     ctx.beginPath();
     ctx.moveTo(0, -35);
@@ -279,7 +278,6 @@ export default class Renderer {
     ctx.lineTo(-16, -27);
     ctx.closePath();
     ctx.fill();
-
     ctx.strokeStyle = "rgba(91, 55, 33, 0.38)";
     ctx.lineWidth = 1.4;
     ctx.beginPath();
@@ -301,7 +299,6 @@ export default class Renderer {
     ctx.fill();
     ctx.fillStyle = "#d9956b";
     ctx.fillRect(-11, -20, 22, 4);
-
     ctx.fillStyle = "#527c52";
     ctx.beginPath();
     ctx.arc(-7, -30, 10, 0, Math.PI * 2);
@@ -361,11 +358,12 @@ export default class Renderer {
   }
 
   drawCameraCenter() {
-    const center = this.camera.getProjectedCenter(this.tileWidth, this.tileHeight, this.pointScratch);
+    const center = this.camera.getProjectedCenter(
+      this.tileWidth, this.tileHeight, this.cameraCenterScratch
+    );
     const ctx = this.context;
     ctx.save();
     ctx.strokeStyle = "rgba(139, 65, 43, 0.9)";
-    ctx.fillStyle = "rgba(139, 65, 43, 0.9)";
     ctx.lineWidth = 1 / this.camera.zoom;
     ctx.beginPath();
     ctx.arc(center.x, center.y, 7 / this.camera.zoom, 0, Math.PI * 2);
@@ -396,24 +394,26 @@ export default class Renderer {
       this.viewport,
       this.tileWidth,
       this.tileHeight,
-      this.pointScratch
+      this.worldPointScratch
     );
     const lines = [
-      `DEBUG  ·  visible tiles: ${this.visibleTileCount}`,
+      `DEBUG · visible tiles: ${this.visibleTileCount}`,
       `camera: (${this.camera.x.toFixed(2)}, ${this.camera.y.toFixed(2)})`,
-      `center world: (${centerWorld.x.toFixed(2)}, ${centerWorld.y.toFixed(2)})`,
+      `world at screen center: (${centerWorld.x.toFixed(2)}, ${centerWorld.y.toFixed(2)})`,
       `screen center: (${(this.viewport.width / 2).toFixed(0)}, ${(this.viewport.height / 2).toFixed(0)})`,
       `zoom: ${this.camera.zoom.toFixed(2)}×`
     ];
-    const panelWidth = Math.min(236, this.viewport.width - 24);
+    const panelWidth = Math.min(248, this.viewport.width - 24);
     const panelHeight = lines.length * 16 + 16;
     const panelX = 12;
     const panelY = 56;
     ctx.fillStyle = "rgba(255, 248, 232, 0.88)";
     ctx.beginPath();
-    ctx.roundRect
-      ? ctx.roundRect(panelX, panelY, panelWidth, panelHeight, 9)
-      : ctx.rect(panelX, panelY, panelWidth, panelHeight);
+    if (typeof ctx.roundRect === "function") {
+      ctx.roundRect(panelX, panelY, panelWidth, panelHeight, 9);
+    } else {
+      ctx.rect(panelX, panelY, panelWidth, panelHeight);
+    }
     ctx.fill();
     ctx.textAlign = "left";
     ctx.textBaseline = "top";
@@ -429,13 +429,9 @@ export default class Renderer {
     const target = event.target;
     if (target && ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName)) return;
 
-    if (event.key.toLowerCase() === "d") {
-      this.debug = !this.debug;
-    } else if (event.key === "+" || event.key === "=") {
-      this.camera.zoomBy(0.1);
-    } else if (event.key === "-" || event.key === "_") {
-      this.camera.zoomBy(-0.1);
-    }
+    if (event.key.toLowerCase() === "d") this.debug = !this.debug;
+    else if (event.key === "+" || event.key === "=") this.camera.zoomBy(0.1);
+    else if (event.key === "-" || event.key === "_") this.camera.zoomBy(-0.1);
   }
 
   destroy() {
