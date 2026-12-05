@@ -23,6 +23,7 @@ export default class CameraInput {
     this.tileHeight = tileHeight;
     this.toggleButton = toggleButton;
     this.pointers = new Map();
+    this.pointScratch = { x: 0, y: 0 };
     this.navigationEnabled = false;
     this.interactionMode = "idle";
     this.dragPointerId = null;
@@ -93,10 +94,10 @@ export default class CameraInput {
     this.toggleButton.classList.toggle("is-active", this.navigationEnabled);
   }
 
-  getLocalPoint(clientX, clientY, out = {}) {
-    const rect = this.canvas.getBoundingClientRect();
-    out.x = clientX - rect.left;
-    out.y = clientY - rect.top;
+  getLocalPoint(clientX, clientY, out = this.pointScratch) {
+    // Pointer coordinates and the shared viewport are both CSS-pixel based.
+    out.x = clientX - this.viewport.left;
+    out.y = clientY - this.viewport.top;
     return out;
   }
 
@@ -269,6 +270,15 @@ export default class CameraInput {
 
   destroy() {
     if ("PointerEvent" in window) {
+      if (this.canvas.hasPointerCapture && this.canvas.releasePointerCapture) {
+        for (const pointerId of this.pointers.keys()) {
+          try {
+            this.canvas.releasePointerCapture(pointerId);
+          } catch (_error) {
+            // Pointer may already have been released or cancelled by the browser.
+          }
+        }
+      }
       this.canvas.removeEventListener("pointerdown", this.handlePointerDown);
       this.canvas.removeEventListener("pointermove", this.handlePointerMove);
       this.canvas.removeEventListener("pointerup", this.handlePointerUp);
