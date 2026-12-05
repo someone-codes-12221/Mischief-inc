@@ -140,6 +140,8 @@ report("viewport-aware minimum zoom keeps a bounded map usefully framed", () => 
   const camera = new Camera({ minZoom: 0.4, maxZoom: 2 });
   camera.setViewport(viewport, 64, 32);
   camera.setBounds({ minX: 0, minY: 0, maxX: 20, maxY: 20 });
+  const expectedSafeZoom = (viewport.width / 64 + viewport.height / 32) / 20;
+  assertNear(camera.effectiveMinZoom, expectedSafeZoom);
   camera.setZoomTarget(0.1);
   if (camera.targetZoom < camera.effectiveMinZoom) {
     throw new Error("target zoom went below the viewport-safe zoom");
@@ -148,6 +150,16 @@ report("viewport-aware minimum zoom keeps a bounded map usefully framed", () => 
   if (camera.targetX < 0 || camera.targetX > 20 || camera.targetY < 0 || camera.targetY > 20) {
     throw new Error("camera target escaped the world bounds");
   }
+});
+
+report("programmatic repositioning exits follow mode", () => {
+  const target = { x: 5, y: 7 };
+  const camera = new Camera({ x: 1, y: 1 });
+  camera.follow(target);
+  camera.moveTo(18, 12, { immediate: false });
+  for (let step = 0; step < 120; step += 1) camera.update(1 / 60);
+  assertNear(camera.x, 18, 1e-3);
+  assertNear(camera.y, 12, 1e-3);
 });
 
 report("camera shake preserves invertible screen/world transforms", () => {
