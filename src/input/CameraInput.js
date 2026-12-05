@@ -101,7 +101,11 @@ export default class CameraInput {
   handlePointerDown(event) {
     if (event.pointerType === "mouse" && event.button !== 0) return;
     event.preventDefault();
-    this.canvas.setPointerCapture?.(event.pointerId);
+    try {
+      this.canvas.setPointerCapture?.(event.pointerId);
+    } catch (_error) {
+      // A cancelled or synthetic pointer may not be eligible for capture.
+    }
     const point = this.getLocalPoint(event.clientX, event.clientY);
     this.pointers.set(event.pointerId, { x: point.x, y: point.y });
     this.syncGestureAfterPointerChange();
