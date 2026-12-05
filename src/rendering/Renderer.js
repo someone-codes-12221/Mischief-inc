@@ -162,10 +162,12 @@ export default class Renderer {
     );
     const halfWidth = this.viewport.width / (2 * this.camera.zoom);
     const halfHeight = this.viewport.height / (2 * this.camera.zoom);
-    this.projectedViewBounds.left = center.x - halfWidth - 1;
-    this.projectedViewBounds.right = center.x + halfWidth + 1;
-    this.projectedViewBounds.top = center.y - halfHeight - 1;
-    this.projectedViewBounds.bottom = center.y + halfHeight + 1;
+    const shakeOffsetX = this.camera.shakeOffsetX / this.camera.zoom;
+    const shakeOffsetY = this.camera.shakeOffsetY / this.camera.zoom;
+    this.projectedViewBounds.left = center.x - halfWidth - shakeOffsetX - 1;
+    this.projectedViewBounds.right = center.x + halfWidth - shakeOffsetX + 1;
+    this.projectedViewBounds.top = center.y - halfHeight - shakeOffsetY - 1;
+    this.projectedViewBounds.bottom = center.y + halfHeight - shakeOffsetY + 1;
   }
 
   drawFloor(world) {
