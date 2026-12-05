@@ -21,8 +21,9 @@ export default class Game {
     this.ui.showLoading();
     this.ui.hideError();
     try {
-      this.renderer = new Renderer(this.canvas);
       this.world = new World();
+      this.renderer = new Renderer(this.canvas, { debug: Config.debug });
+      this.renderer.setWorld(this.world);
       this.loop = new GameLoop({
         update: (deltaTime) => this.update(deltaTime),
         render: () => this.render(),
@@ -31,10 +32,11 @@ export default class Game {
       this.setupResizeHandling();
       document.addEventListener("visibilitychange", this.handleVisibilityChange);
       this.loop.start();
-      this.ui.setStatus(`Technical test scene · v${Config.version}`);
+      this.ui.setStatus(`Isometric test scene · v${Config.version}`);
       this.ui.hideLoading();
     } catch (error) {
       this.loop?.stop();
+      this.renderer?.destroy();
       this.ui.showError(error);
       throw error;
     }
@@ -42,6 +44,7 @@ export default class Game {
 
   update(deltaTime) {
     this.world?.update(deltaTime);
+    this.renderer?.camera.update(deltaTime);
   }
 
   render() {
@@ -73,6 +76,7 @@ export default class Game {
 
   destroy() {
     this.loop?.stop();
+    this.renderer?.destroy();
     this.resizeObserver?.disconnect();
     if (this.usesWindowResizeFallback) {
       window.removeEventListener("resize", this.handleWindowResize);
