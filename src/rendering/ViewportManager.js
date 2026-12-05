@@ -3,12 +3,16 @@
  * Resize sources are coalesced into one animation-frame update.
  */
 export default class ViewportManager {
-  constructor(canvas, { pixelRatioCap = 2.5 } = {}) {
+  constructor(canvas, {
+    pixelRatioCap = 2.5,
+    coarsePointerQuery = "(pointer: coarse)"
+  } = {}) {
     if (!(canvas instanceof HTMLCanvasElement)) {
       throw new TypeError("ViewportManager requires a canvas element.");
     }
     this.canvas = canvas;
     this.pixelRatioCap = pixelRatioCap;
+    this.coarsePointerQuery = coarsePointerQuery;
     this.viewport = {
       left: 0,
       top: 0,
@@ -62,7 +66,7 @@ export default class ViewportManager {
     const width = Math.max(1, rect.width || visualViewport?.width || window.innerWidth || 1);
     const height = Math.max(1, rect.height || visualViewport?.height || window.innerHeight || 1);
     const coarsePointer = window.matchMedia
-      ? window.matchMedia("(pointer: coarse)").matches
+      ? window.matchMedia(this.coarsePointerQuery).matches
       : false;
     const ratioLimit = coarsePointer ? this.pixelRatioCap : 3;
     const pixelRatio = Math.min(window.devicePixelRatio || 1, ratioLimit);
