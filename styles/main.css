@@ -16,23 +16,42 @@ html, body {
 body { min-height: 100vh; min-height: 100dvh; }
 button { font: inherit; }
 .game-root {
-  position: fixed; inset: 0; width: 100%; height: 100%;
+  position: fixed; inset: 0; width: 100%; height: 100vh;
   height: 100dvh; overflow: hidden; background: #f2dfbd;
-  touch-action: pan-x pan-y;
+  overscroll-behavior: none;
 }
 #game-canvas {
   position: absolute; inset: 0; display: block;
   width: 100%; height: 100%;
-  touch-action: none; user-select: none; -webkit-user-select: none;
+  touch-action: none;
+  user-select: none; -webkit-user-select: none;
+  -webkit-touch-callout: none;
 }
 .game-ui {
   position: absolute; inset: 0; pointer-events: none;
-  padding: max(18px, env(safe-area-inset-top)) max(18px, env(safe-area-inset-right))
-    max(18px, env(safe-area-inset-bottom)) max(18px, env(safe-area-inset-left));
+  padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right))
+    max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+}
+.camera-mode-toggle {
+  position: absolute; top: max(14px, env(safe-area-inset-top));
+  right: max(14px, env(safe-area-inset-right));
+  z-index: 3; pointer-events: auto; touch-action: manipulation;
+  min-height: 42px; padding: 0 15px;
+  border: 1px solid rgba(104, 77, 51, .2);
+  border-radius: 999px; background: rgba(255, 249, 235, .92);
+  color: #71533b; font-size: 11px; font-weight: 800;
+  letter-spacing: .07em; box-shadow: 0 5px 18px rgba(89, 58, 31, .10);
+  -webkit-tap-highlight-color: transparent;
+}
+.camera-mode-toggle.is-active {
+  background: #594536; border-color: #594536; color: #fff1d7;
+}
+.camera-mode-toggle:focus-visible {
+  outline: 3px solid rgba(158, 103, 72, .55); outline-offset: 3px;
 }
 .status-indicator {
-  position: absolute; left: max(18px, env(safe-area-inset-left));
-  bottom: max(18px, env(safe-area-inset-bottom));
+  position: absolute; left: max(14px, env(safe-area-inset-left));
+  bottom: max(14px, env(safe-area-inset-bottom));
   display: inline-flex; align-items: center; gap: 9px;
   padding: 10px 14px; border: 1px solid rgba(93, 67, 45, .14);
   border-radius: 999px; background: rgba(255, 249, 235, .76);
@@ -45,7 +64,7 @@ button { font: inherit; }
   animation: status-pulse 1.7s ease-in-out infinite;
 }
 .loading-screen {
-  position: absolute; inset: 0; z-index: 2; display: grid;
+  position: absolute; inset: 0; z-index: 4; display: grid;
   place-content: center; justify-items: center; gap: 12px;
   background: #f2dfbd; color: #80674e;
   transition: opacity 260ms ease, visibility 260ms ease;
@@ -74,6 +93,7 @@ button { font: inherit; }
 @keyframes status-pulse { 50% { opacity: .45; transform: scale(.86); } }
 @media (orientation: landscape) and (max-height: 520px) {
   .status-indicator { bottom: max(10px, env(safe-area-inset-bottom)); }
+  .camera-mode-toggle { top: max(8px, env(safe-area-inset-top)); }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
