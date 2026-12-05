@@ -3,6 +3,7 @@ import Camera from "../src/rendering/Camera.js";
 import DepthSorter from "../src/rendering/DepthSorter.js";
 import Renderer from "../src/rendering/Renderer.js";
 import World from "../src/world/World.js";
+import CameraInput from "../src/input/CameraInput.js";
 
 const results = document.getElementById("results");
 results.replaceChildren();
@@ -85,6 +86,22 @@ report("camera interpolation and target following", () => {
   assertNear(camera.y, 13, 1e-3);
 });
 
+report("camera moves smoothly in all four world directions", () => {
+  const camera = new Camera({ x: 10, y: 10, smoothing: 18 });
+  const targets = [
+    { x: 15, y: 10 },
+    { x: 10, y: 15 },
+    { x: 5, y: 10 },
+    { x: 10, y: 5 }
+  ];
+  for (const target of targets) {
+    camera.setTarget(target.x, target.y);
+    for (let step = 0; step < 90; step += 1) camera.update(1 / 60);
+    assertNear(camera.x, target.x, 1e-3);
+    assertNear(camera.y, target.y, 1e-3);
+  }
+});
+
 report("camera clamps world bounds and zoom limits", () => {
   const camera = new Camera({
     x: 5, y: 5, minZoom: 0.6, maxZoom: 1.4,
@@ -97,6 +114,89 @@ report("camera clamps world bounds and zoom limits", () => {
   assertNear(camera.zoom, 1.4);
   camera.setZoom(0.1);
   assertNear(camera.zoom, 0.6);
+});
+
+report("camera zooms smoothly around a fixed screen point", () => {
+  const viewport = { width: 360, height: 800 };
+  const camera = new Camera({ x: 15, y: 15, zoom: 1, minZoom: 0.35, maxZoom: 1.8 });
+  camera.setViewport(viewport, 64, 32);
+  const screenAnchor = { x: 116, y: 342 };
+  const worldAnchor = camera.screenToWorld(
+    screenAnchor.x, screenAnchor.y, viewport, 64, 32
+  );
+  camera.zoomAt(screenAnchor.x, screenAnchor.y, 1.45);
+  if (camera.zoom !== 1) throw new Error("zoom should interpolate rather than jump");
+  for (let step = 0; step < 180; step += 1) camera.update(1 / 60);
+  const anchoredScreen = camera.worldToScreen(
+    worldAnchor.x, worldAnchor.y, viewport, 64, 32
+  );
+  assertNear(anchoredScreen.x, screenAnchor.x, 0.02);
+  assertNear(anchoredScreen.y, screenAnchor.y, 0.02);
+  assertNear(camera.zoom, 1.45, 1e-4);
+});
+
+report("viewport-aware minimum zoom keeps a bounded map usefully framed", () => {
+  const viewport = { width: 360, height: 800 };
+  const camera = new Camera({ minZoom: 0.4, maxZoom: 2 });
+  camera.setViewport(viewport, 64, 32);
+  camera.setBounds({ minX: 0, minY: 0, maxX: 20, maxY: 20 });
+  camera.setZoomTarget(0.1);
+  if (camera.targetZoom < camera.effectiveMinZoom) {
+    throw new Error("target zoom went below the viewport-safe zoom");
+  }
+  camera.setTarget(100, -100);
+  if (camera.targetX < 0 || camera.targetX > 20 || camera.targetY < 0 || camera.targetY > 20) {
+    throw new Error("camera target escaped the world bounds");
+  }
+});
+
+report("camera shake preserves invertible screen/world transforms", () => {
+  const viewport = { width: 360, height: 800 };
+  const camera = new Camera({ x: 12.5, y: 13.5 });
+  camera.setViewport(viewport, 64, 32);
+  camera.shake(4, 0.4);
+  for (let step = 0; step < 3; step += 1) camera.update(1 / 60);
+  const world = { x: 17.25, y: 9.75 };
+  const screen = camera.worldToScreen(world.x, world.y);
+  const restored = camera.screenToWorld(screen.x, screen.y);
+  assertNear(restored.x, world.x);
+  assertNear(restored.y, world.y);
+});
+
+report("camera input switches safely between drag, pinch, and idle", () => {
+  const canvas = document.getElementById("renderer-probe");
+  const viewport = { width: 360, height: 800 };
+  const camera = new Camera({ x: 15, y: 15 });
+  camera.setViewport(viewport, 64, 32);
+  const input = new CameraInput({
+    canvas, camera, viewport, tileWidth: 64, tileHeight: 32
+  });
+  const pointer = (pointerId, clientX, clientY) => ({
+    pointerId, pointerType: "touch", button: 0, clientX, clientY,
+    preventDefault() {}
+  });
+  try {
+    input.setNavigationMode(true);
+    input.handlePointerDown(pointer(1, 100, 240));
+    if (input.interactionMode !== "camera-drag") {
+      throw new Error("navigation mode did not enable one-finger camera drag");
+    }
+    input.handlePointerDown(pointer(2, 240, 240));
+    if (input.interactionMode !== "pinch-zoom" || input.activePointerCount !== 2) {
+      throw new Error("second pointer did not enter pinch mode");
+    }
+    input.handlePointerMove(pointer(2, 280, 240));
+    input.handlePointerUp({ pointerId: 2 });
+    if (input.interactionMode !== "camera-drag" || input.activePointerCount !== 1) {
+      throw new Error("removing one pinch finger did not safely re-enter drag mode");
+    }
+    input.handlePointerUp({ pointerId: 1 });
+    if (input.interactionMode !== "idle" || input.activePointerCount !== 0) {
+      throw new Error("releasing final pointer did not return input to idle");
+    }
+  } finally {
+    input.destroy();
+  }
 });
 
 report("depth sorter honours layers and preserves equal-depth order", () => {
