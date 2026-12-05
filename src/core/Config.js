@@ -1,6 +1,6 @@
 const Config = Object.freeze({
   title: "MISCHIEF INC.",
-  version: "0.1.0",
+  version: "0.2.0",
   logicalResolution: Object.freeze({ width: 960, height: 540 }),
   targetFrameRate: 60,
   debug: false,
@@ -14,7 +14,13 @@ const Config = Object.freeze({
     grid: "rgba(139, 103, 72, 0.17)",
     gridAccent: "rgba(139, 103, 72, 0.27)",
     minScale: 0.35,
-    maxScale: 1.6
+    maxScale: 1.6,
+    tileWidth: 64,
+    tileHeight: 32,
+    minZoom: 0.55,
+    maxZoom: 1.8,
+    initialZoom: 1,
+    cullPadding: 112
   })
 });
 
