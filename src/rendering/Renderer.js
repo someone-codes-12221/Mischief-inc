@@ -27,7 +27,8 @@ export default class Renderer {
     this.tileHeight = Config.rendering.tileHeight;
     this.pixelRatio = 1;
     this.viewportManager = new ViewportManager(canvas, {
-      pixelRatioCap: Config.mobile.pixelRatioCap
+      pixelRatioCap: Config.mobile.pixelRatioCap,
+      coarsePointerQuery: Config.mobile.touchDetectionMediaQuery
     });
     this.viewport = this.viewportManager.viewport;
     this.camera = new Camera({
