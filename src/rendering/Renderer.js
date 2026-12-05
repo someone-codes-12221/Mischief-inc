@@ -26,22 +26,22 @@ export default class Renderer {
     this.tileWidth = Config.rendering.tileWidth;
     this.tileHeight = Config.rendering.tileHeight;
     this.pixelRatio = 1;
-    this.viewport = null;
     this.viewportManager = new ViewportManager(canvas, {
       pixelRatioCap: Config.mobile.pixelRatioCap
     });
     this.viewport = this.viewportManager.viewport;
     this.camera = new Camera({
-      zoom: Config.rendering.initialZoom,
-      minZoom: Config.rendering.minZoom,
-      maxZoom: Config.rendering.maxZoom
+      zoom: Config.camera.initialZoom,
+      minZoom: Config.camera.minZoom,
+      maxZoom: Config.camera.maxZoom,
+      smoothing: Config.camera.movementSmoothing,
+      zoomSmoothing: Config.camera.zoomSmoothing
     });
     this.depthSorter = new DepthSorter();
     this.visibleTileCount = 0;
     this.world = null;
 
-    // Separate scratch values prevent a camera conversion from overwriting a
-    // tile center that is still being used to draw the current diamond.
+    // Reused values keep the camera and tile hot paths allocation-light.
     this.tilePointScratch = { x: 0, y: 0 };
     this.screenPointScratch = { x: 0, y: 0 };
     this.worldPointScratch = { x: 0, y: 0 };
@@ -54,20 +54,21 @@ export default class Renderer {
     this.projectedViewBounds = { left: 0, right: 0, top: 0, bottom: 0 };
     this.visibleWorldBounds = { minX: 0, maxX: 0, minY: 0, maxY: 0 };
     this.inputController = null;
+
     this.handleKeyDown = this.handleKeyDown.bind(this);
     this.handleViewportResize = this.handleViewportResize.bind(this);
-
-    this.camera.setViewport(this.viewport, this.tileWidth, this.tileHeight);
     window.addEventListener("keydown", this.handleKeyDown);
     this.viewportManager.start(this.handleViewportResize);
-    this.pixelRatio = this.viewport.pixelRatio;
   }
 
   setWorld(world) {
-    if (!world || !world.grid) throw new TypeError("Renderer.setWorld requires a world with a grid.");
+    if (!world || !world.grid) {
+      throw new TypeError("Renderer.setWorld requires a world with a grid.");
+    }
     this.world = world;
     this.tileWidth = world.grid.tileWidth || Config.rendering.tileWidth;
     this.tileHeight = world.grid.tileHeight || Config.rendering.tileHeight;
+    this.camera.setViewport(this.viewport, this.tileWidth, this.tileHeight);
     this.camera.setBounds({
       minX: 0,
       minY: 0,
@@ -77,26 +78,20 @@ export default class Renderer {
     this.camera.setPosition(world.grid.columns / 2, world.grid.rows / 2);
   }
 
-  resize() {
-    const rect = this.canvas.getBoundingClientRect();
-    const width = Math.max(1, rect.width || window.innerWidth);
-    const height = Math.max(1, rect.height || window.innerHeight);
-    const coarsePointer = window.matchMedia
-      ? window.matchMedia(Config.mobile.touchDetectionMediaQuery).matches
-      : false;
-    const ratioLimit = coarsePointer ? Config.mobile.pixelRatioCap : 3;
-    this.pixelRatio = Math.min(window.devicePixelRatio || 1, ratioLimit);
-    this.viewport.width = width;
-    this.viewport.height = height;
+  setInputController(inputController) {
+    this.inputController = inputController || null;
+  }
 
-    const backingWidth = Math.max(1, Math.round(width * this.pixelRatio));
-    const backingHeight = Math.max(1, Math.round(height * this.pixelRatio));
-    if (this.canvas.width !== backingWidth || this.canvas.height !== backingHeight) {
-      this.canvas.width = backingWidth;
-      this.canvas.height = backingHeight;
-    }
-    // Resize changes only the backing store. Camera and world state are kept.
-    this.context.setTransform(this.pixelRatio, 0, 0, this.pixelRatio, 0, 0);
+  handleViewportResize() {
+    this.pixelRatio = this.viewport.pixelRatio;
+    this.camera.setViewport(this.viewport, this.tileWidth, this.tileHeight);
+    this.render();
+  }
+
+  // Kept as a small compatibility method for existing callers and tests.
+  resize() {
+    this.viewportManager.refresh();
+    this.pixelRatio = this.viewport.pixelRatio;
   }
 
   render(world = this.world) {
