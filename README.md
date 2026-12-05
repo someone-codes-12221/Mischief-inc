@@ -60,12 +60,12 @@ tests/
 
 ## Rendering architecture
 
-- **Isometric** owns the diamond projection and inverse projection. World positions are continuous tile-space coordinates; helpers support fractional positions and are independent of the camera and display resolution.
-- **Camera** owns world-space position, smooth target following, zoom limits, map bounds, and screen/world conversion. Its position and follow target are tile-space coordinates.
-- **DepthSorter** performs stable ordering by explicit render layer and then by the projected ground position. Sprite visual centers do not affect depth.
-- **Renderer** owns the Canvas 2D context, device-pixel-ratio backing store, viewport culling, floor tiles, sprites, primitive props, and optional debug overlays. Drawing dimensions are CSS-pixel logical units; DPR only scales the backing bitmap.
+- **Isometric** owns the diamond projection and inverse projection. World positions are continuous tile-space coordinates; helpers support fractional positions and are independent of camera position and display resolution.
+- **Camera** owns tile-space position, smooth target following, zoom limits, map bounds, and screen/world conversion. Camera movement never changes entity coordinates.
+- **DepthSorter** performs stable ordering by explicit render layer and then projected ground position. Sprite visual centers do not affect depth.
+- **Renderer** owns the Canvas 2D context, DPR-aware backing store, viewport culling, floor tiles, sprites, primitive props, and optional debug overlays. Drawing dimensions use CSS-pixel logical units; DPR scales only the backing bitmap.
 - **World** contains the demonstration tile map, palette, and static decorative props.
-- **Game** updates the world and camera and preserves both when the viewport changes.
+- **Game** updates the world and camera while preserving world/camera state through viewport resizing.
 
 The isometric projection is:
 
@@ -74,24 +74,24 @@ screenX = (worldX - worldY) * tileWidth / 2
 screenY = (worldX + worldY) * tileHeight / 2
 ```
 
-The inverse projection is provided by `Isometric.screenToWorld()`. The older `toScreen()` and `toWorld()` names remain as compatibility aliases.
+The inverse projection is provided by `Isometric.screenToWorld()`. The legacy `toScreen()` and `toWorld()` names remain as compatibility aliases.
 
 ### Debug and camera controls
 
 Debug mode is **off by default**.
 
 - Press **D** on a keyboard to toggle debug overlays.
-- Open the game with `?debug=1` to start in debug mode (also works on a touch-only device).
-- Debug mode shows tile coordinates, camera position, the world coordinate at screen center, screen center, visible tile count, zoom, and a camera-center crosshair.
-- Press **+` or `=`** to zoom in; press **-`** to zoom out. Zoom is clamped by the camera configuration.
+- Open the game with `?debug=1` to start in debug mode (also works on touch-only devices).
+- Debug mode shows tile coordinates, camera position, world coordinates at screen center, screen coordinates, visible tile count, zoom, and a camera-center crosshair.
+- Press **+** or **=** to zoom in; press **-** to zoom out. Zoom is clamped by camera configuration.
 
-Camera movement and following are exposed through `game.renderer.camera`. For example, future gameplay code can call `camera.follow(player)`; player positions must use the same tile-space world coordinates as the map.
+Camera movement and following are exposed through `game.renderer.camera`. Future gameplay code can call `camera.follow(player)`; player positions must use the same tile-space world coordinates as the map.
 
 ## Rendering checks
 
-Open `tests/rendering-tests.html` through the local server or the deployed GitHub Pages URL. The page runs round-trip checks for fractional isometric coordinates, camera conversions at phone/tablet viewports, and stable depth sorting.
+Open `tests/rendering-tests.html` through the local server or the deployed GitHub Pages URL. The page runs round-trip checks for fractional isometric coordinates, camera conversions at portrait/landscape/tablet viewport sizes, smooth camera following, and stable depth sorting.
 
-For a manual responsive check, open the game on an Android browser, rotate between portrait and landscape, and resize the browser. The floor should keep its proportions, the canvas should remain sharp, and the camera/world state should remain unchanged. Try `?debug=1` to inspect culling and coordinate values.
+For a manual responsive check, open the game on an Android browser, rotate between portrait and landscape, and resize the browser. The floor should keep its proportions, the canvas should remain sharp, and camera/world state should remain unchanged. Use `?debug=1` to inspect culling and coordinate values.
 
 ## Dependencies
 
@@ -99,4 +99,4 @@ No rendering engine or build system is used. Matter.js is not included yet; it w
 
 ## Phase 1 scope
 
-The current scene is an isometric rendering test floor with a small set of Canvas-drawn props. It does not include player movement, NPCs, physics interactions, missions, inventory, progression, or the kitchen environment.
+The current scene is an isometric rendering test floor with Canvas-drawn decorative props. It does not include player movement, NPCs, physics interactions, missions, inventory, progression, or the kitchen environment.
