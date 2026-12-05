@@ -59,6 +59,7 @@ export default class Renderer {
 
     this.handleKeyDown = this.handleKeyDown.bind(this);
     this.handleViewportResize = this.handleViewportResize.bind(this);
+    this.camera.setViewport(this.viewport, this.tileWidth, this.tileHeight);
     window.addEventListener("keydown", this.handleKeyDown);
     this.viewportManager.start(this.handleViewportResize);
   }
