@@ -7,6 +7,9 @@ export default class World {
     if (!Number.isInteger(columns) || columns < 1 || !Number.isInteger(rows) || rows < 1) {
       throw new RangeError("World dimensions must be positive integers.");
     }
+    if (!(tileWidth > 0) || !(tileHeight > 0)) {
+      throw new RangeError("World tile dimensions must be positive.");
+    }
     this.grid = Object.freeze({
       columns,
       rows,
@@ -33,12 +36,12 @@ export default class World {
     // Ground positions use tile-space coordinates; rendering uses the ground
     // anchor, not the visual center, for correct depth ordering.
     this.entities = [
-      { id: "plant-a", type: "plant", x: 11.5, y: 12.5, renderLayer: 0 },
-      { id: "crate-a", type: "crate", x: 14.2, y: 12.7, renderLayer: 0 },
-      { id: "barrel-a", type: "barrel", x: 17.4, y: 14.6, renderLayer: 0 },
-      { id: "plant-b", type: "plant", x: 19.5, y: 17.5, renderLayer: 0 },
-      { id: "crate-b", type: "crate", x: 12.2, y: 18.8, renderLayer: 0 },
-      { id: "bench-a", type: "bench", x: 16.7, y: 19.1, renderLayer: 0 }
+      { id: "plant-a", type: "plant", x: columns * 0.38, y: rows * 0.40, renderLayer: 0 },
+      { id: "crate-a", type: "crate", x: columns * 0.47, y: rows * 0.42, renderLayer: 0 },
+      { id: "barrel-a", type: "barrel", x: columns * 0.58, y: rows * 0.49, renderLayer: 0 },
+      { id: "plant-b", type: "plant", x: columns * 0.65, y: rows * 0.58, renderLayer: 0 },
+      { id: "crate-b", type: "crate", x: columns * 0.40, y: rows * 0.65, renderLayer: 0 },
+      { id: "bench-a", type: "bench", x: columns * 0.56, y: rows * 0.66, renderLayer: 0 }
     ];
   }
 
