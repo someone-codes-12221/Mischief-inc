@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MISCHIEF INC. — Rendering Checks</title>
+  <style>
+    :root { font: 15px/1.5 system-ui, sans-serif; color: #46372d; background: #f7ead3; }
+    body { max-width: 760px; margin: 32px auto; padding: 0 18px; }
+    h1 { font-size: 1.4rem; }
+    li { margin: 8px 0; }
+    .pass { color: #28734b; }
+    .fail { color: #a23e31; }
+    code { font-family: ui-monospace, monospace; }
+  </style>
+</head>
+<body>
+  <h1>MISCHIEF INC. rendering checks</h1>
+  <p>Browser-side checks for projection, camera transforms, and stable depth ordering.</p>
+  <ol id="results"><li>Running…</li></ol>
+  <script type="module" src="./rendering-tests.js"></script>
+</body>
+</html>
