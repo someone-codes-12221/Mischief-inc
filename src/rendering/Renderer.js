@@ -88,6 +88,7 @@ export default class Renderer {
   handleViewportResize() {
     this.pixelRatio = this.viewport.pixelRatio;
     this.camera.setViewport(this.viewport, this.tileWidth, this.tileHeight);
+    this.inputController?.onViewportResize();
     this.render();
   }
 
