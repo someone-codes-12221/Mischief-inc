@@ -12,6 +12,7 @@ export default class Game {
     this.world = null;
     this.loop = null;
     this.resizeObserver = null;
+    this.usesWindowResizeFallback = false;
     this.handleWindowResize = this.handleWindowResize.bind(this);
     this.handleVisibilityChange = this.handleVisibilityChange.bind(this);
   }
@@ -52,6 +53,7 @@ export default class Game {
       this.resizeObserver = new ResizeObserver(this.handleWindowResize);
       this.resizeObserver.observe(this.canvas);
     } else {
+      this.usesWindowResizeFallback = true;
       window.addEventListener("resize", this.handleWindowResize, { passive: true });
     }
     window.addEventListener("orientationchange", this.handleWindowResize, { passive: true });
@@ -72,7 +74,9 @@ export default class Game {
   destroy() {
     this.loop?.stop();
     this.resizeObserver?.disconnect();
-    window.removeEventListener("resize", this.handleWindowResize);
+    if (this.usesWindowResizeFallback) {
+      window.removeEventListener("resize", this.handleWindowResize);
+    }
     window.removeEventListener("orientationchange", this.handleWindowResize);
     document.removeEventListener("visibilitychange", this.handleVisibilityChange);
   }
