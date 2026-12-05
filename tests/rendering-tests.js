@@ -191,8 +191,8 @@ report("camera input switches safely between drag, pinch, and idle", () => {
       throw new Error("removing one pinch finger did not safely re-enter drag mode");
     }
     input.handlePointerUp({ pointerId: 1 });
-    if (input.interactionMode !== "idle" || input.activePointerCount !== 0) {
-      throw new Error("releasing final pointer did not return input to idle");
+    if (input.interactionMode !== "navigation-ready" || input.activePointerCount !== 0) {
+      throw new Error("releasing final pointer did not return to navigation-ready");
     }
   } finally {
     input.destroy();
@@ -232,6 +232,10 @@ report("renderer culls off-viewport tiles and preserves camera on resize", () =>
     renderer.resize();
     renderer.render(world);
     const portraitVisible = renderer.visibleTileCount;
+    if (canvas.width !== Math.round(renderer.viewport.width * renderer.pixelRatio)
+      || canvas.height !== Math.round(renderer.viewport.height * renderer.pixelRatio)) {
+      throw new Error("portrait backing store does not match CSS viewport × DPR");
+    }
     if (!(portraitVisible > 0 && portraitVisible < world.grid.columns * world.grid.rows)) {
       throw new Error(`portrait culling count was not a visible subset: ${portraitVisible}`);
     }
@@ -246,6 +250,10 @@ report("renderer culls off-viewport tiles and preserves camera on resize", () =>
       throw new Error("camera position changed during viewport resize");
     }
     const landscapeVisible = renderer.visibleTileCount;
+    if (canvas.width !== Math.round(renderer.viewport.width * renderer.pixelRatio)
+      || canvas.height !== Math.round(renderer.viewport.height * renderer.pixelRatio)) {
+      throw new Error("landscape backing store does not match CSS viewport × DPR");
+    }
     if (!(landscapeVisible > 0 && landscapeVisible < world.grid.columns * world.grid.rows)) {
       throw new Error(`landscape culling count was not a visible subset: ${landscapeVisible}`);
     }
