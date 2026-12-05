@@ -13,38 +13,46 @@ function validateTileSize(tileWidth, tileHeight) {
   }
 }
 
+function worldToScreen(worldX, worldY, tileWidth, tileHeight, out) {
+  validateTileSize(tileWidth, tileHeight);
+  out.x = (worldX - worldY) * tileWidth / 2;
+  out.y = (worldX + worldY) * tileHeight / 2;
+  return out;
+}
+
+function screenToWorld(screenX, screenY, tileWidth, tileHeight, out) {
+  validateTileSize(tileWidth, tileHeight);
+  const normalizedX = screenX / (tileWidth / 2);
+  const normalizedY = screenY / (tileHeight / 2);
+  out.x = (normalizedX + normalizedY) / 2;
+  out.y = (normalizedY - normalizedX) / 2;
+  return out;
+}
+
 const Isometric = Object.freeze({
   worldToScreen(worldX, worldY, tileWidth = DEFAULT_TILE_WIDTH, tileHeight = DEFAULT_TILE_HEIGHT, out = {}) {
-    validateTileSize(tileWidth, tileHeight);
-    out.x = (worldX - worldY) * tileWidth / 2;
-    out.y = (worldX + worldY) * tileHeight / 2;
-    return out;
+    return worldToScreen(worldX, worldY, tileWidth, tileHeight, out);
   },
 
   screenToWorld(screenX, screenY, tileWidth = DEFAULT_TILE_WIDTH, tileHeight = DEFAULT_TILE_HEIGHT, out = {}) {
-    validateTileSize(tileWidth, tileHeight);
-    const normalizedX = screenX / (tileWidth / 2);
-    const normalizedY = screenY / (tileHeight / 2);
-    out.x = (normalizedX + normalizedY) / 2;
-    out.y = (normalizedY - normalizedX) / 2;
-    return out;
+    return screenToWorld(screenX, screenY, tileWidth, tileHeight, out);
   },
 
   tileToScreen(tileX, tileY, tileWidth = DEFAULT_TILE_WIDTH, tileHeight = DEFAULT_TILE_HEIGHT, out = {}) {
-    return this.worldToScreen(tileX, tileY, tileWidth, tileHeight, out);
+    return worldToScreen(tileX, tileY, tileWidth, tileHeight, out);
   },
 
   screenToTile(screenX, screenY, tileWidth = DEFAULT_TILE_WIDTH, tileHeight = DEFAULT_TILE_HEIGHT, out = {}) {
-    return this.screenToWorld(screenX, screenY, tileWidth, tileHeight, out);
+    return screenToWorld(screenX, screenY, tileWidth, tileHeight, out);
   },
 
   // Backwards-compatible aliases from the Phase 1 foundation.
   toScreen(worldX, worldY, tileWidth = DEFAULT_TILE_WIDTH, tileHeight = DEFAULT_TILE_HEIGHT, out = {}) {
-    return this.worldToScreen(worldX, worldY, tileWidth, tileHeight, out);
+    return worldToScreen(worldX, worldY, tileWidth, tileHeight, out);
   },
 
   toWorld(screenX, screenY, tileWidth = DEFAULT_TILE_WIDTH, tileHeight = DEFAULT_TILE_HEIGHT, out = {}) {
-    return this.screenToWorld(screenX, screenY, tileWidth, tileHeight, out);
+    return screenToWorld(screenX, screenY, tileWidth, tileHeight, out);
   }
 });
 
