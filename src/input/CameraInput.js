@@ -110,7 +110,10 @@ export default class CameraInput {
       // A cancelled or synthetic pointer may not be eligible for capture.
     }
     const point = this.getLocalPoint(event.clientX, event.clientY);
-    this.pointers.set(event.pointerId, { x: point.x, y: point.y });
+    this.pointers.set(event.pointerId, {
+      x: point.x, y: point.y,
+      clientX: event.clientX, clientY: event.clientY
+    });
     this.syncGestureAfterPointerChange();
   }
 
@@ -121,6 +124,8 @@ export default class CameraInput {
     const point = this.getLocalPoint(event.clientX, event.clientY);
     pointer.x = point.x;
     pointer.y = point.y;
+    pointer.clientX = event.clientX;
+    pointer.clientY = event.clientY;
     this.updateGesture();
   }
 
@@ -134,7 +139,10 @@ export default class CameraInput {
     event.preventDefault();
     for (const touch of event.changedTouches) {
       const point = this.getLocalPoint(touch.clientX, touch.clientY);
-      this.pointers.set(touch.identifier, { x: point.x, y: point.y });
+      this.pointers.set(touch.identifier, {
+        x: point.x, y: point.y,
+        clientX: touch.clientX, clientY: touch.clientY
+      });
     }
     this.syncGestureAfterPointerChange();
   }
@@ -147,6 +155,8 @@ export default class CameraInput {
       const point = this.getLocalPoint(touch.clientX, touch.clientY);
       pointer.x = point.x;
       pointer.y = point.y;
+      pointer.clientX = touch.clientX;
+      pointer.clientY = touch.clientY;
     }
     this.updateGesture();
   }
@@ -160,7 +170,10 @@ export default class CameraInput {
   handleMouseDown(event) {
     if (event.button !== 0) return;
     const point = this.getLocalPoint(event.clientX, event.clientY);
-    this.pointers.set("fallback-mouse", { x: point.x, y: point.y });
+    this.pointers.set("fallback-mouse", {
+      x: point.x, y: point.y,
+      clientX: event.clientX, clientY: event.clientY
+    });
     this.syncGestureAfterPointerChange();
   }
 
@@ -170,12 +183,24 @@ export default class CameraInput {
     const point = this.getLocalPoint(event.clientX, event.clientY);
     pointer.x = point.x;
     pointer.y = point.y;
+    pointer.clientX = event.clientX;
+    pointer.clientY = event.clientY;
     this.updateGesture();
   }
 
   handleMouseUp() {
     if (!this.pointers.has("fallback-mouse")) return;
     this.pointers.delete("fallback-mouse");
+    this.syncGestureAfterPointerChange();
+  }
+
+  onViewportResize() {
+    // Recompute local pointer positions against the new canvas rectangle and
+    // restart the gesture baseline, preventing mixed-coordinate pinch jumps.
+    for (const pointer of this.pointers.values()) {
+      pointer.x = pointer.clientX - this.viewport.left;
+      pointer.y = pointer.clientY - this.viewport.top;
+    }
     this.syncGestureAfterPointerChange();
   }
 
@@ -222,6 +247,11 @@ export default class CameraInput {
     );
     this.pinchAnchorX = anchor.x;
     this.pinchAnchorY = anchor.y;
+    this.camera.zoomToAtWorld(
+      anchor.x, anchor.y,
+      pinch.centerX, pinch.centerY,
+      this.camera.targetZoom
+    );
     this.pinchActive = true;
     this.interactionMode = "pinch-zoom";
   }
