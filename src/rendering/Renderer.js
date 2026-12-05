@@ -2,6 +2,7 @@ import Config from "../core/Config.js";
 import Isometric from "./Isometric.js";
 import Camera from "./Camera.js";
 import DepthSorter from "./DepthSorter.js";
+import ViewportManager from "./ViewportManager.js";
 
 /**
  * Canvas renderer for the isometric world.
@@ -25,7 +26,11 @@ export default class Renderer {
     this.tileWidth = Config.rendering.tileWidth;
     this.tileHeight = Config.rendering.tileHeight;
     this.pixelRatio = 1;
-    this.viewport = { width: 1, height: 1 };
+    this.viewport = null;
+    this.viewportManager = new ViewportManager(canvas, {
+      pixelRatioCap: Config.mobile.pixelRatioCap
+    });
+    this.viewport = this.viewportManager.viewport;
     this.camera = new Camera({
       zoom: Config.rendering.initialZoom,
       minZoom: Config.rendering.minZoom,
@@ -47,10 +52,15 @@ export default class Renderer {
     this.viewCornerD = { x: 0, y: 0 };
     this.visibleTileBounds = { startX: 0, endX: -1, startY: 0, endY: -1 };
     this.projectedViewBounds = { left: 0, right: 0, top: 0, bottom: 0 };
+    this.visibleWorldBounds = { minX: 0, maxX: 0, minY: 0, maxY: 0 };
+    this.inputController = null;
     this.handleKeyDown = this.handleKeyDown.bind(this);
+    this.handleViewportResize = this.handleViewportResize.bind(this);
 
+    this.camera.setViewport(this.viewport, this.tileWidth, this.tileHeight);
     window.addEventListener("keydown", this.handleKeyDown);
-    this.resize();
+    this.viewportManager.start(this.handleViewportResize);
+    this.pixelRatio = this.viewport.pixelRatio;
   }
 
   setWorld(world) {
@@ -137,6 +147,11 @@ export default class Renderer {
     const maxX = Math.max(this.viewCornerA.x, this.viewCornerB.x, this.viewCornerC.x, this.viewCornerD.x);
     const minY = Math.min(this.viewCornerA.y, this.viewCornerB.y, this.viewCornerC.y, this.viewCornerD.y);
     const maxY = Math.max(this.viewCornerA.y, this.viewCornerB.y, this.viewCornerC.y, this.viewCornerD.y);
+
+    this.visibleWorldBounds.minX = minX;
+    this.visibleWorldBounds.maxX = maxX;
+    this.visibleWorldBounds.minY = minY;
+    this.visibleWorldBounds.maxY = maxY;
 
     const bounds = this.visibleTileBounds;
     bounds.startX = Math.max(0, Math.floor(minX) - 1);
@@ -437,15 +452,19 @@ export default class Renderer {
       this.tileHeight,
       this.worldPointScratch
     );
+    const input = this.inputController;
+    const visible = this.visibleWorldBounds;
     const lines = [
       `DEBUG · visible tiles: ${this.visibleTileCount}`,
       `camera: (${this.camera.x.toFixed(2)}, ${this.camera.y.toFixed(2)})`,
-      `world at screen center: (${centerWorld.x.toFixed(2)}, ${centerWorld.y.toFixed(2)})`,
-      `screen center: (${(this.viewport.width / 2).toFixed(0)}, ${(this.viewport.height / 2).toFixed(0)})`,
-      `zoom: ${this.camera.zoom.toFixed(2)}×`
+      `zoom: ${this.camera.zoom.toFixed(2)}× / target ${this.camera.targetZoom.toFixed(2)}×`,
+      `viewport: ${Math.round(this.viewport.width)}×${Math.round(this.viewport.height)} @ ${this.pixelRatio.toFixed(2)} DPR`,
+      `world X: ${visible.minX.toFixed(1)} to ${visible.maxX.toFixed(1)}`,
+      `world Y: ${visible.minY.toFixed(1)} to ${visible.maxY.toFixed(1)}`,
+      `pointers: ${input?.activePointerCount ?? 0} · mode: ${input?.interactionMode ?? "idle"}`
     ];
-    const panelWidth = Math.min(248, this.viewport.width - 24);
-    const panelHeight = lines.length * 16 + 16;
+    const panelWidth = Math.min(270, this.viewport.width - 24);
+    const panelHeight = lines.length * 15 + 16;
     const panelX = 12;
     const panelY = 56;
     ctx.fillStyle = "rgba(255, 248, 232, 0.88)";
@@ -461,7 +480,7 @@ export default class Renderer {
     ctx.fillStyle = "#624a37";
     ctx.font = "10px ui-monospace, SFMono-Regular, monospace";
     for (let index = 0; index < lines.length; index += 1) {
-      ctx.fillText(lines[index], panelX + 10, panelY + 9 + index * 16);
+      ctx.fillText(lines[index], panelX + 10, panelY + 8 + index * 15);
     }
   }
 
@@ -477,5 +496,6 @@ export default class Renderer {
 
   destroy() {
     window.removeEventListener("keydown", this.handleKeyDown);
+    this.viewportManager.destroy();
   }
 }
