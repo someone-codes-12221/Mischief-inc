@@ -75,6 +75,20 @@ report("camera interpolation and target following", () => {
   assertNear(camera.y, 13, 1e-3);
 });
 
+report("camera clamps world bounds and zoom limits", () => {
+  const camera = new Camera({
+    x: 5, y: 5, minZoom: 0.6, maxZoom: 1.4,
+    bounds: { minX: 0, minY: 0, maxX: 20, maxY: 18 }
+  });
+  camera.setPosition(50, -10);
+  assertNear(camera.x, 20);
+  assertNear(camera.y, 0);
+  camera.setZoom(3);
+  assertNear(camera.zoom, 1.4);
+  camera.setZoom(0.1);
+  assertNear(camera.zoom, 0.6);
+});
+
 report("depth sorter honours layers and preserves equal-depth order", () => {
   const sorter = new DepthSorter();
   const background = { id: "background", x: 20, y: 20, renderLayer: -1 };
