@@ -197,7 +197,14 @@ report("camera input switches safely between drag, pinch, and idle", () => {
     if (input.interactionMode !== "pinch-zoom" || input.activePointerCount !== 2) {
       throw new Error("second pointer did not enter pinch mode");
     }
+    const initialMidpointWorld = camera.screenToWorld(170, 240, viewport, 64, 32);
     input.handlePointerMove(pointer(2, 280, 240));
+    for (let step = 0; step < 180; step += 1) camera.update(1 / 60);
+    const movedMidpoint = camera.worldToScreen(
+      initialMidpointWorld.x, initialMidpointWorld.y, viewport, 64, 32
+    );
+    assertNear(movedMidpoint.x, 190, 0.03);
+    assertNear(movedMidpoint.y, 240, 0.03);
     input.handlePointerUp({ pointerId: 2 });
     if (input.interactionMode !== "camera-drag" || input.activePointerCount !== 1) {
       throw new Error("removing one pinch finger did not safely re-enter drag mode");
