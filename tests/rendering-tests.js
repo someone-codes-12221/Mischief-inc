@@ -1,0 +1,98 @@
+import Isometric from "../src/rendering/Isometric.js";
+import Camera from "../src/rendering/Camera.js";
+import DepthSorter from "../src/rendering/DepthSorter.js";
+
+const results = document.getElementById("results");
+results.replaceChildren();
+
+function report(name, callback) {
+  const item = document.createElement("li");
+  try {
+    callback();
+    item.className = "pass";
+    item.textContent = `PASS — ${name}`;
+  } catch (error) {
+    item.className = "fail";
+    item.textContent = `FAIL — ${name}: ${error.message}`;
+  }
+  results.append(item);
+}
+
+function assertNear(actual, expected, epsilon = 1e-9) {
+  if (Math.abs(actual - expected) > epsilon) {
+    throw new Error(`expected ${expected}, received ${actual}`);
+  }
+}
+
+report("fractional world ↔ projected coordinate round trips", () => {
+  for (let xIndex = -20; xIndex <= 20; xIndex += 1) {
+    for (let yIndex = -20; yIndex <= 20; yIndex += 1) {
+      const x = xIndex / 3 + 0.137;
+      const y = yIndex / 5 - 0.219;
+      const screen = Isometric.worldToScreen(x, y, 64, 32);
+      const world = Isometric.screenToWorld(screen.x, screen.y, 64, 32);
+      assertNear(world.x, x);
+      assertNear(world.y, y);
+    }
+  }
+});
+
+report("tile helpers preserve fractional tile positions", () => {
+  const screen = Isometric.tileToScreen(4.25, 7.75, 64, 32);
+  const tile = Isometric.screenToTile(screen.x, screen.y, 64, 32);
+  assertNear(tile.x, 4.25);
+  assertNear(tile.y, 7.75);
+});
+
+report("camera screen ↔ world conversion on portrait and landscape viewports", () => {
+  const camera = new Camera({ x: 14.25, y: 16.75, zoom: 1.15 });
+  const viewports = [
+    { width: 360, height: 800 },
+    { width: 844, height: 390 },
+    { width: 768, height: 1024 }
+  ];
+  for (const viewport of viewports) {
+    const worldPoint = { x: 19.375, y: 11.625 };
+    const screen = camera.worldToScreen(
+      worldPoint.x, worldPoint.y, viewport, 64, 32
+    );
+    const world = camera.screenToWorld(
+      screen.x, screen.y, viewport, 64, 32
+    );
+    assertNear(world.x, worldPoint.x);
+    assertNear(world.y, worldPoint.y);
+  }
+});
+
+report("camera interpolation reaches its target without a jump", () => {
+  const camera = new Camera({ x: 2, y: 3, smoothing: 12 });
+  camera.setTarget(12, 13);
+  camera.update(1 / 60);
+  if (!(camera.x > 2 && camera.x < 12 && camera.y > 3 && camera.y < 13)) {
+    throw new Error("camera did not smoothly interpolate toward its target");
+  }
+  camera.update(1);
+  assertNear(camera.x, 12, 1e-3);
+  assertNear(camera.y, 13, 1e-3);
+});
+
+report("depth sorter honours layers and preserves equal-depth order", () => {
+  const sorter = new DepthSorter();
+  const background = { id: "background", x: 20, y: 20, renderLayer: -1 };
+  const first = { id: "first", x: 4, y: 5, renderLayer: 0 };
+  const second = { id: "second", x: 3, y: 6, renderLayer: 0 };
+  const foreground = { id: "foreground", x: 0, y: 0, renderLayer: 1 };
+  const sorted = sorter.sort([first, background, second, foreground]);
+  const ids = sorted.map((entity) => entity.id).join(",");
+  if (ids !== "background,first,second,foreground") {
+    throw new Error(`unexpected stable order: ${ids}`);
+  }
+});
+
+const failures = results.querySelectorAll(".fail").length;
+const summary = document.createElement("p");
+summary.textContent = failures === 0
+  ? `All ${results.children.length} checks passed.`
+  : `${failures} check(s) failed.`;
+summary.className = failures === 0 ? "pass" : "fail";
+document.body.append(summary);
