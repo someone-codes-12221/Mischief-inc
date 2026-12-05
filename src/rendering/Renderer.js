@@ -3,7 +3,7 @@ import Isometric from "./Isometric.js";
 
 /**
  * Draws in a fixed logical coordinate space while the backing canvas uses
- * device pixels. This keeps scene geometry independent of screen resolution.
+ * device pixels. Scene geometry is independent of physical screen resolution.
  */
 export default class Renderer {
   constructor(canvas) {
@@ -18,7 +18,6 @@ export default class Renderer {
     this.logicalHeight = Config.logicalResolution.height;
     this.viewport = { width: 1, height: 1, scale: 1, offsetX: 0, offsetY: 0 };
     this.pixelRatio = 1;
-    this.resizeObserver = null;
     this.resize();
   }
 
@@ -30,7 +29,11 @@ export default class Renderer {
     const ratioLimit = isCoarsePointer ? Config.mobile.pixelRatioCap : 3;
     this.pixelRatio = Math.min(window.devicePixelRatio || 1, ratioLimit);
 
-    const scale = Math.min(width / this.logicalWidth, height / this.logicalHeight);
+    // Fill the viewport in both orientations; world geometry scales uniformly.
+    const scale = Math.max(
+      Config.rendering.minScale,
+      Math.min(Config.rendering.maxScale, Math.max(width / this.logicalWidth, height / this.logicalHeight))
+    );
     this.viewport = {
       width, height, scale,
       offsetX: (width - this.logicalWidth * scale) / 2,
@@ -43,12 +46,6 @@ export default class Renderer {
       this.canvas.width = backingWidth;
       this.canvas.height = backingHeight;
     }
-    // The transform maps logical units to device pixels and letterboxes the scene.
-    this.context.setTransform(
-      this.pixelRatio * scale, 0, 0, this.pixelRatio * scale,
-      this.pixelRatio * this.viewport.offsetX,
-      this.pixelRatio * this.viewport.offsetY
-    );
   }
 
   beginFrame() {
@@ -84,25 +81,27 @@ export default class Renderer {
     ctx.save();
     ctx.translate(originX, originY);
     ctx.lineWidth = 1;
+
+    // Horizontal and vertical isometric grid lines.
     for (let row = 0; row <= rows; row += 1) {
-      for (let column = 0; column <= columns; column += 1) {
-        const point = Isometric.toScreen(column, row, tileWidth, tileHeight);
-        ctx.beginPath();
-        ctx.moveTo(point.x, point.y);
-        const nextX = Isometric.toScreen(column + 1, row, tileWidth, tileHeight);
-        const nextY = Isometric.toScreen(column, row + 1, tileWidth, tileHeight);
-        if (column < columns) {
-          ctx.lineTo(nextX.x, nextX.y);
-        } else {
-          ctx.lineTo(point.x + tileWidth / 2, point.y + tileHeight / 2);
-        }
-        if (row < rows) ctx.lineTo(nextY.x, nextY.y);
-        ctx.strokeStyle = Config.rendering.grid;
-        ctx.stroke();
-      }
+      const start = Isometric.toScreen(0, row, tileWidth, tileHeight);
+      const end = Isometric.toScreen(columns, row, tileWidth, tileHeight);
+      ctx.beginPath();
+      ctx.moveTo(start.x, start.y);
+      ctx.lineTo(end.x, end.y);
+      ctx.strokeStyle = Config.rendering.grid;
+      ctx.stroke();
+    }
+    for (let column = 0; column <= columns; column += 1) {
+      const start = Isometric.toScreen(column, 0, tileWidth, tileHeight);
+      const end = Isometric.toScreen(column, rows, tileWidth, tileHeight);
+      ctx.beginPath();
+      ctx.moveTo(start.x, start.y);
+      ctx.lineTo(end.x, end.y);
+      ctx.strokeStyle = Config.rendering.grid;
+      ctx.stroke();
     }
 
-    // Draw the complete diamond perimeter as a subtle floor boundary.
     const corners = [
       Isometric.toScreen(0, 0, tileWidth, tileHeight),
       Isometric.toScreen(columns, 0, tileWidth, tileHeight),
