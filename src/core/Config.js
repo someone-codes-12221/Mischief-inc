@@ -9,7 +9,7 @@ const Config = Object.freeze({
     pixelRatioCap: 2.5
   }),
   camera: Object.freeze({
-    initialZoom: 1,
+    initialZoom: 1.15,
     minZoom: 0.55,
     maxZoom: 1.8,
     movementSmoothing: 14,
