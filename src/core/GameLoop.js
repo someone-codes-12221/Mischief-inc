@@ -24,13 +24,11 @@ export default class GameLoop {
     this.paused = false;
     this.lastFrameTime = null;
     this.accumulatedTime = 0;
-    this.animationFrameId = requestAnimationFrame(this.boundFrame);
+    this.scheduleFrame();
   }
 
   stop() {
-    if (this.animationFrameId !== null) {
-      cancelAnimationFrame(this.animationFrameId);
-    }
+    if (this.animationFrameId !== null) cancelAnimationFrame(this.animationFrameId);
     this.animationFrameId = null;
     this.lastFrameTime = null;
     this.running = false;
@@ -49,10 +47,17 @@ export default class GameLoop {
     if (!this.running || !this.paused) return;
     this.paused = false;
     this.lastFrameTime = null;
-    this.animationFrameId = requestAnimationFrame(this.boundFrame);
+    this.scheduleFrame();
+  }
+
+  scheduleFrame() {
+    if (this.running && !this.paused && this.animationFrameId === null) {
+      this.animationFrameId = requestAnimationFrame(this.boundFrame);
+    }
   }
 
   frame(timestamp) {
+    this.animationFrameId = null;
     if (!this.running || this.paused) return;
     if (this.lastFrameTime === null) this.lastFrameTime = timestamp;
 
@@ -60,7 +65,6 @@ export default class GameLoop {
     this.lastFrameTime = timestamp;
     this.accumulatedTime += Math.min(elapsed, this.maxDeltaTime * 2);
 
-    // Keep updates stable and bounded while rendering at the display refresh rate.
     let steps = 0;
     while (this.accumulatedTime >= this.frameInterval && steps < 5) {
       this.update(Math.min(this.frameInterval, this.maxDeltaTime));
@@ -69,6 +73,6 @@ export default class GameLoop {
     }
 
     this.render(this.accumulatedTime / this.frameInterval);
-    this.animationFrameId = requestAnimationFrame(this.boundFrame);
+    this.scheduleFrame();
   }
 }
