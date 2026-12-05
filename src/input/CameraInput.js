@@ -80,6 +80,8 @@ export default class CameraInput {
         this.dragPointerId = null;
         this.interactionMode = "idle";
       }
+    } else if (this.pointers.size === 0) {
+      this.interactionMode = this.navigationEnabled ? "navigation-ready" : "idle";
     }
     this.updateModeButton();
   }
@@ -203,7 +205,7 @@ export default class CameraInput {
     } else if (this.pointers.size === 1 && this.navigationEnabled) {
       this.beginDragFromCurrentPointer();
     } else {
-      this.interactionMode = "idle";
+      this.interactionMode = this.navigationEnabled ? "navigation-ready" : "idle";
     }
   }
 
