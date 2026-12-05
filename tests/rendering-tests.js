@@ -177,7 +177,7 @@ report("camera shake preserves invertible screen/world transforms", () => {
 
 report("camera input switches safely between drag, pinch, and idle", () => {
   const canvas = document.getElementById("renderer-probe");
-  const viewport = { width: 360, height: 800 };
+  const viewport = { left: 0, top: 0, width: 360, height: 800 };
   const camera = new Camera({ x: 15, y: 15 });
   camera.setViewport(viewport, 64, 32);
   const input = new CameraInput({
