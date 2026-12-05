@@ -1,0 +1,12 @@
+{
+  "name": "MISCHIEF INC.",
+  "short_name": "MISCHIEF",
+  "description": "A physics-driven comedy sandbox.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#f2dfbd",
+  "theme_color": "#f2dfbd",
+  "icons": []
+}
