@@ -53,25 +53,22 @@ report("camera screen ↔ world conversion on portrait and landscape viewports",
   ];
   for (const viewport of viewports) {
     const worldPoint = { x: 19.375, y: 11.625 };
-    const screen = camera.worldToScreen(
-      worldPoint.x, worldPoint.y, viewport, 64, 32
-    );
-    const world = camera.screenToWorld(
-      screen.x, screen.y, viewport, 64, 32
-    );
+    const screen = camera.worldToScreen(worldPoint.x, worldPoint.y, viewport, 64, 32);
+    const world = camera.screenToWorld(screen.x, screen.y, viewport, 64, 32);
     assertNear(world.x, worldPoint.x);
     assertNear(world.y, worldPoint.y);
   }
 });
 
-report("camera interpolation reaches its target without a jump", () => {
+report("camera interpolation and target following", () => {
   const camera = new Camera({ x: 2, y: 3, smoothing: 12 });
-  camera.setTarget(12, 13);
+  const target = { x: 12, y: 13 };
+  camera.follow(target);
   camera.update(1 / 60);
   if (!(camera.x > 2 && camera.x < 12 && camera.y > 3 && camera.y < 13)) {
     throw new Error("camera did not smoothly interpolate toward its target");
   }
-  camera.update(1);
+  for (let step = 0; step < 120; step += 1) camera.update(1 / 60);
   assertNear(camera.x, 12, 1e-3);
   assertNear(camera.y, 13, 1e-3);
 });
