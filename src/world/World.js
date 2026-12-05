@@ -1,10 +1,52 @@
-/** Static data for the Phase 1 technical test scene. */
+/**
+ * Static demonstration world. Tile values index into floorPalette:
+ * 0 = warm limestone, 1 = pale inset tile, 2 = terracotta accent.
+ */
 export default class World {
   constructor() {
-    this.grid = Object.freeze({ columns: 16, rows: 12, tileWidth: 58, tileHeight: 29 });
+    const columns = 30;
+    const rows = 30;
+    this.grid = Object.freeze({
+      columns,
+      rows,
+      tileWidth: 64,
+      tileHeight: 32
+    });
+
+    this.floorPalette = Object.freeze([
+      Object.freeze({ fill: "#e8cda5", stroke: "rgba(130, 92, 59, 0.18)" }),
+      Object.freeze({ fill: "#f1ddba", stroke: "rgba(130, 92, 59, 0.18)" }),
+      Object.freeze({ fill: "#dcb18a", stroke: "rgba(130, 92, 59, 0.22)" })
+    ]);
+
+    this.tiles = Array.from({ length: rows }, (_, y) => {
+      const row = new Uint8Array(columns);
+      for (let x = 0; x < columns; x += 1) {
+        if ((x * 7 + y * 11) % 29 === 0) row[x] = 2;
+        else if ((x * 3 + y * 5) % 13 === 0) row[x] = 1;
+        else row[x] = 0;
+      }
+      return row;
+    });
+
+    // Ground positions use tile-space coordinates; rendering uses the ground
+    // anchor, not the visual center, for correct depth ordering.
+    this.entities = [
+      { id: "plant-a", type: "plant", x: 11.5, y: 12.5, renderLayer: 0 },
+      { id: "crate-a", type: "crate", x: 14.2, y: 12.7, renderLayer: 0 },
+      { id: "barrel-a", type: "barrel", x: 17.4, y: 14.6, renderLayer: 0 },
+      { id: "plant-b", type: "plant", x: 19.5, y: 17.5, renderLayer: 0 },
+      { id: "crate-b", type: "crate", x: 12.2, y: 18.8, renderLayer: 0 },
+      { id: "bench-a", type: "bench", x: 16.7, y: 19.1, renderLayer: 0 }
+    ];
+  }
+
+  getTileType(x, y) {
+    if (x < 0 || y < 0 || x >= this.grid.columns || y >= this.grid.rows) return -1;
+    return this.tiles[y][x];
   }
 
   update(_deltaTime) {
-    // The Phase 1 world is intentionally static.
+    // The Phase 1 demonstration world is static.
   }
 }
