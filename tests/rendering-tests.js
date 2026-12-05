@@ -1,6 +1,8 @@
 import Isometric from "../src/rendering/Isometric.js";
 import Camera from "../src/rendering/Camera.js";
 import DepthSorter from "../src/rendering/DepthSorter.js";
+import Renderer from "../src/rendering/Renderer.js";
+import World from "../src/world/World.js";
 
 const results = document.getElementById("results");
 results.replaceChildren();
@@ -83,6 +85,48 @@ report("depth sorter honours layers and preserves equal-depth order", () => {
   const ids = sorted.map((entity) => entity.id).join(",");
   if (ids !== "background,first,second,foreground") {
     throw new Error(`unexpected stable order: ${ids}`);
+  }
+});
+
+report("world map dimensions can be configured", () => {
+  const smallWorld = new World({ columns: 8, rows: 12, tileWidth: 48, tileHeight: 24 });
+  if (
+    smallWorld.grid.columns !== 8 || smallWorld.grid.rows !== 12
+    || smallWorld.grid.tileWidth !== 48 || smallWorld.grid.tileHeight !== 24
+    || smallWorld.tiles.length !== 12 || smallWorld.tiles[0].length !== 8
+  ) {
+    throw new Error("configured map dimensions were not applied");
+  }
+});
+
+report("renderer culls off-viewport tiles and preserves camera on resize", () => {
+  const canvas = document.getElementById("renderer-probe");
+  const renderer = new Renderer(canvas);
+  try {
+    const world = new World();
+    renderer.setWorld(world);
+    renderer.resize();
+    renderer.render(world);
+    const portraitVisible = renderer.visibleTileCount;
+    if (!(portraitVisible > 0 && portraitVisible < world.grid.columns * world.grid.rows)) {
+      throw new Error(`portrait culling count was not a visible subset: ${portraitVisible}`);
+    }
+
+    renderer.camera.setPosition(12.25, 13.75);
+    const cameraBefore = { x: renderer.camera.x, y: renderer.camera.y };
+    canvas.style.width = "844px";
+    canvas.style.height = "390px";
+    renderer.resize();
+    renderer.render(world);
+    if (renderer.camera.x !== cameraBefore.x || renderer.camera.y !== cameraBefore.y) {
+      throw new Error("camera position changed during viewport resize");
+    }
+    const landscapeVisible = renderer.visibleTileCount;
+    if (!(landscapeVisible > 0 && landscapeVisible < world.grid.columns * world.grid.rows)) {
+      throw new Error(`landscape culling count was not a visible subset: ${landscapeVisible}`);
+    }
+  } finally {
+    renderer.destroy();
   }
 });
 
