@@ -176,11 +176,11 @@ export default class Camera {
     const widthRequirement = (
       this.viewport.width / this.tileWidth
       + this.viewport.height / this.tileHeight
-    ) / (2 * Math.max(0.001, this.bounds.maxX - this.bounds.minX));
+    ) / Math.max(0.001, this.bounds.maxX - this.bounds.minX);
     const heightRequirement = (
       this.viewport.width / this.tileWidth
       + this.viewport.height / this.tileHeight
-    ) / (2 * Math.max(0.001, this.bounds.maxY - this.bounds.minY));
+    ) / Math.max(0.001, this.bounds.maxY - this.bounds.minY);
     const requiredZoom = Math.max(widthRequirement, heightRequirement);
 
     // If a map is smaller than the viewport even at max zoom, max zoom is the
